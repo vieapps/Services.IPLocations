@@ -171,7 +171,7 @@ namespace net.vieapps.Services.IPLocations
 		{
 			var stopwatch = Stopwatch.StartNew();
 			this.Statistics.RpcEntered();
-			await this.WriteLogsAsync(requestInfo, $"Begin request ({requestInfo.Verb} {requestInfo.GetURI()}{(string.IsNullOrWhiteSpace(requestInfo.GetObjectIdentity()) ? $"/{requestInfo.GetQueryParameter("ip") ?? requestInfo.GetQueryParameter("ip-address") ?? requestInfo.Session.IP}" : "")})").ConfigureAwait(false);
+			this.WriteServiceLog(requestInfo, $"Begin request ({requestInfo.Verb} {requestInfo.GetURI()}{(string.IsNullOrWhiteSpace(requestInfo.GetObjectIdentity()) ? $"/{requestInfo.GetQueryParameter("ip") ?? requestInfo.GetQueryParameter("ip-address") ?? requestInfo.Session.IP}" : "")})");
 			using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, this.CancellationToken);
 
 			try
@@ -220,17 +220,17 @@ namespace net.vieapps.Services.IPLocations
 										ipLocation.ID = ipAddress.GenerateUUID();
 										ipLocation.IP = ipAddress;
 									})
-									: await Utility.GetLocationAsync(ipAddress, providerName, !string.IsNullOrWhiteSpace(providerName) || isUseInternal, isDebugLogEnabled ? msg => this.WriteLogsAsync(requestInfo, msg).Execute() : null, (msg, ex) => this.WriteLogsAsync(requestInfo, msg, ex).Execute(), cts.Token).ConfigureAwait(false) ?? new()
+									: await Utility.GetLocationAsync(ipAddress, providerName, !string.IsNullOrWhiteSpace(providerName) || isUseInternal, isDebugLogEnabled ? msg => this.WriteServiceLog(requestInfo, msg) : null, (msg, ex) => this.WriteServiceLog(requestInfo, msg, ex), cts.Token).ConfigureAwait(false) ?? new()
 							).ToJson(response => response.Remove("LastUpdated"));
 						if (isDebugLogEnabled && requestInfo.ContainsKey("x-status"))
-							await this.WriteLogsAsync(requestInfo, $"Providers [{Utility.Providers.Count}]:\r\n- {string.Join("\r\n- ", Utility.Providers.Select(info => info.Provider.Name + (info.Last429 == null ? "" : $" @ {info.Last429.Value.ToIsoString()}")))}\r\nCached IPs: {Utility.IPLocations.Count:###,###,##0}").ConfigureAwait(false);
+							this.WriteServiceLog(requestInfo, $"Providers [{Utility.Providers.Count}]:\r\n- {string.Join("\r\n- ", Utility.Providers.Select(info => info.Provider.Name + (info.Last429 == null ? "" : $" @ {info.Last429.Value.ToIsoString()}")))}\r\nCached IPs: {Utility.IPLocations.Count:###,###,##0}");
 						break;
 				}
 
 				stopwatch.Stop();
-				await this.WriteLogsAsync(requestInfo, $"Success response - Execution times: {stopwatch.GetElapsedTimes()}").ConfigureAwait(false);
+				this.WriteServiceLog(requestInfo, $"Success response - Execution times: {stopwatch.GetElapsedTimes()}");
 				if (this.IsDebugResultsEnabled)
-					await this.WriteLogsAsync(requestInfo, $"- Request: {requestInfo.ToString(this.JsonFormat)}" + "\r\n" + $"- Response: {json?.ToString(this.JsonFormat)}").ConfigureAwait(false);
+					this.WriteServiceLog(requestInfo, $"- Request: {requestInfo.ToString(this.JsonFormat)}" + "\r\n" + $"- Response: {json?.AsString(this.JsonFormat)}");
 
 				return json;
 			}
